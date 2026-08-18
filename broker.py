@@ -24,7 +24,7 @@ class KafkaBroker:
     # -------------------------------
     # Protocol helpers
     # -------------------------------
-    def parse_request(self, client_socket: socket.socket) -> Optional[tuple[int, int, int, bytes]]:
+    def _parse_request(self, client_socket: socket.socket) -> Optional[tuple[int, int, int, bytes]]:
         raw_len = client_socket.recv(4)
         if not raw_len:
             return None
@@ -39,7 +39,7 @@ class KafkaBroker:
 
         return api_key, api_version, correlation_id, payload
 
-    def send_response(self, client_socket: socket.socket, correlation_id: int, payload: bytes = b"") -> None:
+    def _send_response(self, client_socket: socket.socket, correlation_id: int, payload: bytes = b"") -> None:
         length = 4 + len(payload)
         response = (
             length.to_bytes(4, "big") +
@@ -51,7 +51,7 @@ class KafkaBroker:
     # -------------------------------
     # API handlers
     # -------------------------------
-    def handle_api_versions(self) -> bytes:
+    def _handle_api_versions(self) -> bytes:
         apis = [
             self.API_PRODUCE,
             self.API_FETCH,
@@ -70,7 +70,7 @@ class KafkaBroker:
 
         return payload
 
-    def handle_metadata(self) -> bytes:
+    def _handle_metadata(self) -> bytes:
         payload = len(self.topics).to_bytes(4, "big")
 
         for topic, partitions in self.topics.items():
@@ -83,7 +83,7 @@ class KafkaBroker:
 
         return payload
 
-    def handle_produce(self, payload: bytes) -> bytes:
+    def _handle_produce(self, payload: bytes) -> bytes:
         topic_len = int.from_bytes(payload[0:2], "big")
         topic = payload[2:2 + topic_len].decode()
         idx = 2 + topic_len
@@ -105,7 +105,7 @@ class KafkaBroker:
 
         return b"\x00"
 
-    def handle_fetch(self, payload: bytes) -> bytes:
+    def _handle_fetch(self, payload: bytes) -> bytes:
         topic_len = int.from_bytes(payload[0:2], "big")
         topic = payload[2:2 + topic_len].decode()
         partition = int.from_bytes(payload[2 + topic_len:6 + topic_len], "big")
@@ -130,29 +130,29 @@ class KafkaBroker:
     # -------------------------------
     # Client handler
     # -------------------------------
-    def handle_client(self, client_socket: socket.socket, addr: Tuple[str, int]) -> None:
+    def _handle_client(self, client_socket: socket.socket, addr: Tuple[str, int]) -> None:
         try:
-            request = self.parse_request(client_socket)
+            request = self._parse_request(client_socket)
 
             if request:
                 api_key, _, correlation_id, payload = request
 
                 if api_key == self.API_VERSIONS:
-                    response_payload = self.handle_api_versions()
+                    response_payload = self._handle_api_versions()
                 elif api_key == self.API_METADATA:
-                    response_payload = self.handle_metadata()
+                    response_payload = self._handle_metadata()
                 elif api_key == self.API_PRODUCE:
-                    response_payload = self.handle_produce(payload)
+                    response_payload = self._handle_produce(payload)
                 elif api_key == self.API_FETCH:
-                    response_payload = self.handle_fetch(payload)
+                    response_payload = self._handle_fetch(payload)
                 else:
                     response_payload = b""
 
-                self.send_response(client_socket, correlation_id, response_payload)
+                self._send_response(client_socket, correlation_id, response_payload)
 
         except Exception as e:
             print(f"[{addr[0]}:{addr[1]}] Error: {e}")
-            self.send_response(client_socket, 500, b"Internal Server Error")
+            self._send_response(client_socket, 500, b"Internal Server Error")
         finally:
             client_socket.close()
 
@@ -172,7 +172,7 @@ class KafkaBroker:
                 client_socket, addr = server_socket.accept()
 
                 thread = threading.Thread(
-                    target=self.handle_client,
+                    target=self._handle_client,
                     args=(client_socket, addr),
                     daemon=True,
                 )
