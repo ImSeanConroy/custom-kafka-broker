@@ -55,11 +55,12 @@ scripts continuously produce random messages and fetch messages from the
 - Does not support consumer groups, offsets, replication, or acknowledgements
 - Does not support authentication, encryption, or authorization
 - Request reads are not guaranteed to handle fragmented TCP packets
-- There is no graceful shutdown or broker configuration file
+- The broker has no configurable shutdown timeout or broker configuration file
 
 ## Getting Started
 
 ### Prerequisites
+
 Before getting started, ensure you have the following installed:
 - [Python 3.8+](https://www.python.org/downloads/)
 
@@ -91,7 +92,8 @@ HOST: 127.0.0.1
 PORT: 9092
 ```
 
-Keep this terminal running. Press `Ctrl+C` to stop the broker.
+Keep this terminal running. Press `Ctrl+C` to stop accepting connections and
+shut down the broker cleanly.
 
 ## Usage
 

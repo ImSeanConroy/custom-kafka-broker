@@ -1,4 +1,5 @@
 import os
+import logging
 import socket
 import threading
 from typing import Tuple, Optional
@@ -18,6 +19,13 @@ class KafkaBroker:
         self.port = port
         self.data_dir = data_dir
         self.topics = {"test": [0, 1]}
+
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s [%(levelname)s] %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S"
+        )
+        self._logger = logging.getLogger("KafkaBroker")
 
         os.makedirs(self.data_dir, exist_ok=True)
 
@@ -151,7 +159,7 @@ class KafkaBroker:
                 self._send_response(client_socket, correlation_id, response_payload)
 
         except Exception as e:
-            print(f"[{addr[0]}:{addr[1]}] Error: {e}")
+            self._logger.exception("[%s:%s] Error handling client request", addr[0], addr[1])
             self._send_response(client_socket, 500, b"Internal Server Error")
         finally:
             client_socket.close()
@@ -165,11 +173,15 @@ class KafkaBroker:
             server_socket.bind((self.host, self.port))
             server_socket.listen()
 
-            print(f"Broker listening on {self.host}:{self.port}")
-            print("Press Ctrl+C to stop.\n")
+            self._logger.info("Broker listening on %s:%s", self.host, self.port)
+            self._logger.info("Press Ctrl+C to stop.")
 
             while True:
-                client_socket, addr = server_socket.accept()
+                try:
+                    client_socket, addr = server_socket.accept()
+                except KeyboardInterrupt:
+                    self._logger.info("Shutting down broker.")
+                    break
 
                 thread = threading.Thread(
                     target=self._handle_client,
